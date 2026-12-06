@@ -195,7 +195,7 @@
     <nav aria-label="Links" data-a="links">
       <a href="https://itsbryfrost.github.io/Satellite/">Satellite</a>
       <a href="https://itsbryfrost.github.io/loadout-releases/">Loadout</a>
-      <a href="" id="discord" hidden>Discord</a>
+      <a href="https://discord.gg/ySFtmwKxXp">Discord</a>
       <a href="https://github.com/ItsBryFrost">GitHub</a>
     </nav>
   </div>
@@ -203,9 +203,6 @@
 
 <script>
 (function () {
-  // Paste the server's permanent invite here and the Discord link appears.
-  var DISCORD = "";
-
   var T = {
     en: {},
     pt: {
@@ -271,8 +268,6 @@
     fetch(s.dataset.changelog).then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (list) { news.set(s.querySelector(".newest"), list[0]); showNews(); }).catch(function () {});
   });
-
-  if (DISCORD) { var d = document.getElementById("discord"); d.href = DISCORD; d.hidden = false; }
 
   // Rubber ducks don't quack, they squeak. Only when squeezed.
   var audio;
