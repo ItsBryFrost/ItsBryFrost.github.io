@@ -1,6 +1,6 @@
 # Rubber Duck Studio website
 
-A 3D bath you scroll through. Plain files: no build step, no tracking, nothing loaded from outside except each app's own patch notes. Preview it through any local web server (opening the file directly won't load the 3D scene):
+A 3D bath with one stop per app. Plain files: no build step, no tracking, nothing loaded from outside except each app's own patch notes. Preview it through any local web server (opening the file directly won't load the 3D scene):
 
 ```powershell
 python -m http.server 8923
@@ -15,9 +15,9 @@ python -m http.server 8923
 1. Put its window picture in `apps/`.
 2. In `scene.js`, copy the Satellite block: a `raft(...)` with the app's colors, a `rider(...)` duck dressed for it, and a `float(...)` with its place on the water. Raise `waiting` by one, since it counts the pictures to load, and add the duck to the list inside `poke`.
 3. Add a camera stop for it to both `wide` and `tall`, in the same order as the sections on the page.
-4. In `index.html`, copy a `<section class="stop app">`, add its texts to `pt` and `es`, and add its duck button in `#pokes`. `data-changelog` points at the app site's `changelog.json`, which fills in the "New in…" line.
+4. In `index.html`, copy a `<section class="stop app">`, add its texts to `pt` and `es`, and add its duck button and its name sign in `#pokes`, its name in `.places`, and the sign to `signs` at the bottom. In `scene.js`, the sign code in `overlay` also lists the rafts. `data-changelog` points at the app site's `changelog.json`, which fills in the "New in…" line.
 
-**Motion:** people who turned animations off in their system get a still version, with a "Make waves" button. Without 3D support, the page shows the same words with plain pictures.
+**Getting around:** the names at the top, the rafts, the wheel and the arrow keys each slide the camera to a stop. On phones the names sit at the bottom, and swiping scrolls. The water always moves. Without 3D support, the page shows the same words with plain pictures.
 
 **Every studio website links to** this site (through the signature), the [Discord](https://discord.gg/ySFtmwKxXp) and [GitHub](https://github.com/ItsBryFrost). `signature.svg` goes in the footer of app websites and links here.
 

@@ -134,14 +134,16 @@ function raft({ color, deck, image, edge, side }, aniso, loaded) {
 }
 
 // ---------------------------------------------------------------- Scene
-// sections: one page section per camera stop. words: the text inside each. buttons: one per duck. braces: the logo's two paths.
-export function start({ canvas, sections, words, buttons, braces, moving, onPoke }) {
+// sections: one page section per camera stop. words: the text inside each. end: the parts of the last one. buttons: one per duck.
+// signs: the app names over the rafts. braces: the logo's two paths. onStop: told which stop is showing, and whether it's under water.
+export function start({ canvas, sections, words, end, buttons, signs, braces, onPoke, onStop }) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.setClearColor(0xFFF8E6, 0);
   const scene = new T.Scene(), world = new T.Group(), cam = new T.PerspectiveCamera(32, 1, .05, 900); scene.add(world);
   const ptr = { x: 0, y: 0, sx: 0, sy: 0 }, aniso = R.capabilities.getMaxAnisotropy();
   let time = 4, quality = 1, drop = null, ready = false, waiting = 2, raf = 0, heaps;
-  const loaded = () => { if (!--waiting) { ready = true; canvas.classList.add("on"); last = performance.now(); kick(); } };
+  const loaded = () => { if (!--waiting) { [4, 3, 2].forEach((q) => { place(q); render(); }); place(p); ready = true; canvas.classList.add("on"); // draws the deep once now, so the first dive doesn't stutter
+      last = performance.now(); kick(); } };
 
   // ---- Light: a bright bathroom with one big window
   {
@@ -294,7 +296,7 @@ export function start({ canvas, sections, words, buttons, braces, moving, onPoke
     { at: [0, -1, 0], from: [.12, -.34, 1], w: 7.6, h: 6, x: 0, y: -.26 },
     { at: [0, FLOOR + 1.75, 0], from: [.06, .1, 1], w: 7.6, h: 6, x: 0, y: -.26 }
   ];
-  let VW = 1, VH = 1, stops = [], marks = [], p = 0, calmStop = -1;
+  let told = -1, VW = 1, VH = 1, stops = [], marks = [], p = 0;
   const A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), E = V(0, 0, 0);
   function size() {
     VW = canvas.clientWidth; VH = canvas.clientHeight; const r = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (VW * VH))) * quality;
@@ -309,12 +311,35 @@ export function start({ canvas, sections, words, buttons, braces, moving, onPoke
     for (let i = 0; i < marks.length; i++) if (y <= marks[i][1]) return !i || y >= marks[i][0] ? i : i - 1 + (y - marks[i - 1][1]) / (marks[i][0] - marks[i - 1][1]);
     return marks.length - 1;
   }
+  const now = { pos: V(0, 2, 20), at: V(0, 0, 0), x: 0, y: 0 }; // where the camera is
+  function between(a, b, t) { now.pos.lerpVectors(a.pos, b.pos, t); now.at.lerpVectors(a.at, b.at, t); now.x = mix(a.x, b.x, t); now.y = mix(a.y, b.y, t); }
   function place(q) {
-    const i = clamp(Math.floor(q), 0, stops.length - 2), t = ease(q - i), a = stops[i], b = stops[i + 1];
-    A.lerpVectors(a.pos, b.pos, t); B.lerpVectors(a.at, b.at, t);
-    if (moving) A.x += ptr.sx * .35;
-    cam.position.copy(A); cam.lookAt(B); cam.setViewOffset(VW, VH, -mix(a.x, b.x, t) * VW, -mix(a.y, b.y, t) * VH + Math.max(0, scrollY - marks[marks.length - 1][0]), VW, VH); cam.updateMatrixWorld();
+    const i = clamp(Math.floor(q), 0, stops.length - 2); between(stops[i], stops[i + 1], ease(q - i));
+    now.y -= Math.max(0, scrollY - marks[marks.length - 1][0]) / VH; aim();
+  }
+  function aim() {
+    A.copy(now.pos); A.x += ptr.sx * .35;
+    cam.position.copy(A); cam.lookAt(now.at); cam.setViewOffset(VW, VH, -now.x * VW, -now.y * VH, VW, VH); cam.updateMatrixWorld();
     G.uCam.value.copy(A); G.uK.value = mix(.011, 1, ease(A.y + .7));
+  }
+
+  // ---- Slides: fly straight to a stop. The words fade out, the page moves while they're gone, and the new ones fade in.
+  let trip = null, rested = 0;
+  const glide = (t) => { t = clamp(t, 0, 1); return t < .5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2; };
+  const jump = (i) => scrollTo({ top: i ? Math.ceil(marks[i][0]) : 0, behavior: "instant" });
+  const heading = () => trip ? trip.to : Math.round(where());
+  function go(i) {
+    i = clamp(i, 0, stops.length - 1); if (!ready || (trip && trip.to === i)) return;
+    const from = { pos: now.pos.clone(), at: now.at.clone(), x: now.x, y: now.y }, far = from.pos.distanceTo(stops[i].pos);
+    trip = { from, to: i, t: 0, time: clamp(900 + far * 45, 1100, 1900), start0: trip ? trip.start0 && !trip.moved : p < .3, back: from.pos.y > 0 && stops[i].pos.y > 0 && far > 3 ? 1.6 : 0, shown: trip ? trip.o : 1, o: 1, moved: false }; kick();
+  }
+  function fly(dt) {
+    trip.t += dt / trip.time; const k = trip, t = glide(k.t);
+    between(k.from, stops[k.to], t); now.pos.z += Math.sin(Math.PI * t) * k.back;
+    k.o = k.moved ? ease((k.t - .62) / .38) : k.shown * (1 - ease(k.t / .28));
+    if (!k.moved && k.t >= .3) { k.moved = true; k.o = 0; jump(k.to); }
+    if (k.t >= 1) { p = k.to; trip = null; rested = performance.now(); }
+    aim();
   }
 
   // ---- Motion, in steps of 1/60 s
@@ -360,7 +385,15 @@ export function start({ canvas, sections, words, buttons, braces, moving, onPoke
 
   // ---- The page on top: fades the words and keeps a real button over each duck
   function overlay() {
-    words.forEach((w, i) => { const o = moving ? 1 - ease((Math.abs(p - i) - .12) / .34) : 1; w.style.opacity = o.toFixed(3); w.classList.toggle("away", o < .3); });
+    const tell = heading() + (cam.position.y < 0 ? 10 : 0); if (tell !== told) { told = tell; onStop(tell % 10, tell > 9); }
+    words.forEach((w, i) => { const o = trip ? trip.o : 1 - ease((Math.abs(p - i) - .12) / .34); w.style.opacity = o.toFixed(3); w.classList.toggle("away", o < .3); });
+    end.forEach((w) => { const o = trip ? trip.o : 1; w.style.opacity = o.toFixed(3); w.classList.toggle("away", o < .3); });
+    const home = trip ? (heading() === 0 ? ease((trip.t - .62) / .38) : trip.start0 ? 1 - ease(trip.t / .28) : 0) : 1 - ease(p / .3);
+    for (const n in signs) { // each app's name, over its window
+      const e = signs[n], f = { satellite: fSat, loadout: fLoad }[n], side = n === "satellite" ? -.42 : .42, px = [[-1.95, 2.75], [1.95, 2.75], [0, .5]].map(([x, y]) => { E.set(side + x, y, -.5); f.o.localToWorld(E); E.project(cam); return [(E.x + 1) / 2 * VW, (1 - E.y) / 2 * VH]; });
+      const l = px[0][0], w = px[1][0] - l, y = Math.min(px[0][1], px[1][1]), on = home > .02 && l > -w * .3 && l + w * .7 < VW;
+      e.style.display = on ? "" : "none"; if (on) { e.style.opacity = home.toFixed(3); e.style.width = w.toFixed(1) + "px"; e.style.height = (px[2][1] - y).toFixed(1) + "px"; e.style.transform = `translate(${l.toFixed(1)}px,${y.toFixed(1)}px)`; }
+    }
     for (const n in buttons) {
       const b = buttons[n], d = ducks[n]; d.hold.getWorldPosition(C); C.y += d.size * .75; const dist = C.distanceTo(cam.position); E.copy(C).project(cam);
       const r = d.size * 1.35 / dist / Math.tan(cam.fov * Math.PI / 360) * VH / 2, x = (E.x + 1) / 2 * VW, y = (1 - E.y) / 2 * VH;
@@ -371,14 +404,10 @@ export function start({ canvas, sections, words, buttons, braces, moving, onPoke
 
   // ---- Loop
   let last = 0, owed = 0, slow = 16, count = 0;
-  function frame(now) {
-    raf = 0; if (!ready) return; if (moving && now - last < 6.5) { kick(); return; } const dt = clamp(now - last, 0, 100); last = now;
-    if (!moving) { // calm: no camera flight and no waves, just the next view
-      const s = Math.round(where()); if (s !== calmStop && calmStop >= 0) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350);
-      calmStop = p = s; place(p); render(); return;
-    }
+  function frame(clock) {
+    raf = 0; if (!ready) return; if (!trip && clock - last < 6.5) { kick(); return; } const dt = clamp(clock - last, 0, 100); last = clock;
     owed += Math.min(60, dt); while (owed >= 16.6) { physics(); owed -= 16.6; }
-    p += (where() - p) * (1 - Math.exp(-dt / 110)); place(p); render();
+    if (trip) fly(Math.min(dt, 34)); else { p += (where() - p) * (1 - Math.exp(-dt / 110)); place(p); } render();
     if (++count > 40 && dt < 99) { slow = slow * .95 + dt * .05; if (slow > 27 && quality > .5) { quality *= .8; slow = 16; count = 0; size(); } } // a slower PC gets fewer pixels
     raf = requestAnimationFrame(frame);
   }
@@ -387,21 +416,40 @@ export function start({ canvas, sections, words, buttons, braces, moving, onPoke
   document.addEventListener("visibilitychange", () => { last = performance.now(); kick(); });
   size(); new ResizeObserver(() => { size(); kick(); }).observe(canvas); new ResizeObserver(() => { measure(); kick(); }).observe(document.body);
 
+  // One nudge of the wheel, or a key, is one slide. Touch scrolls freely. A view taller than the window scrolls first.
+  let pushed = 0, lastPush = 0;
+  function nudge(dir) {
+    const i = heading(), y = scrollY, room = i === stops.length - 1 ? document.documentElement.scrollHeight - VH : 0;
+    if (!trip && i === stops.length - 1 && (dir > 0 ? y < room - 2 : y > marks[i][0] + 2)) { scrollBy({ top: dir * VH * .4, behavior: "smooth" }); return; }
+    if (!trip) go(i + dir);
+  }
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !e.deltaY || (e.target.tagName === "TEXTAREA" && e.target.scrollHeight > e.target.clientHeight + 2)) return;
+    e.preventDefault(); const t = performance.now(); if (t - lastPush > 200 || Math.sign(e.deltaY) !== Math.sign(pushed)) pushed = 0; lastPush = t;
+    if (trip || t - rested < 150) { pushed = 0; return; }
+    pushed += e.deltaY * (e.deltaMode ? 33 : 1); if (Math.abs(pushed) >= 30) { nudge(Math.sign(pushed)); pushed = 0; rested = t; }
+  }, { passive: false });
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || /TEXTAREA|INPUT/.test(e.target.tagName) || (e.key === " " && /BUTTON|^A$/.test(e.target.tagName))) return;
+    const d = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    if (d) { e.preventDefault(); nudge(d); } else if (e.key === "Home" || e.key === "End") { e.preventDefault(); go(e.key === "Home" ? 0 : stops.length - 1); }
+  });
+
   // The pointer drags the water with it.
   const ray = new T.Raycaster(), nd = new T.Vector2(); let wet = null;
   addEventListener("pointermove", (e) => {
-    ptr.x = e.clientX / VW * 2 - 1; ptr.y = 1 - e.clientY / VH * 2; if (!moving || cam.position.y < .2) return;
+    ptr.x = e.clientX / VW * 2 - 1; ptr.y = 1 - e.clientY / VH * 2; if (cam.position.y < .2) return;
     ray.setFromCamera(nd.set(ptr.x, ptr.y), cam); const o = ray.ray.origin, d = ray.ray.direction, t = -o.y / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
     if (d.y > -.01 || Math.abs(x) > SPAN / 2 || Math.abs(z) > SPAN / 2) { wet = null; return; }
     if (wet) splash(x, z, -Math.min(.03, Math.hypot(x - wet.x, z - wet.z) * .045), .34); wet = { x, z };
   }, { passive: true });
 
   function poke(n) {
-    if (!moving) return; const d = ducks[n], f = { hero: fHero, satellite: fSat, loadout: fLoad }[n]; d.sv += .085; if (!f) return;
+    const d = ducks[n], f = { hero: fHero, satellite: fSat, loadout: fLoad }[n]; d.sv += .085; if (!f) return;
     d.hold.getWorldPosition(C); f.v -= n === "hero" ? .05 : .022; splash(C.x, C.z, n === "hero" ? -.09 : -.05, n === "hero" ? .9 : .7);
   }
   for (const n in buttons) buttons[n].addEventListener("click", () => { onPoke(n); poke(n); });
 
-  p = where(); if (moving && p < .5) drop = { t: -.35, y: 9 }; place(p);
-  return { setMoving(m) { moving = m; drop = null; calmStop = -1; last = performance.now(); kick(); }, poke, stats: () => ({ quality, slow, p, y: cam.position.y, calls: R.info.render.calls, tris: R.info.render.triangles }) };
+  p = where(); if (p < .5) drop = { t: -.35, y: 9 }; place(p);
+  return { go, poke, stats: () => ({ quality, slow, p, y: cam.position.y, calls: R.info.render.calls, tris: R.info.render.triangles }) };
 }
