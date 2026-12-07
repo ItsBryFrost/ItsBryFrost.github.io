@@ -52,7 +52,7 @@ function bodyAt(x, y, z) {
   let d = egg(x - .06, y - .06, z, 1.42, .64, .98);
   d = smin(d, egg(x - .75, y - .2, z, .74, .6, .72), .3);                   // chest
   d = smin(d, cone(x, y, z * .72, -.95, .18, -1.5, .74, .42, .07), .42);    // tail
-  d = smin(d, egg(x + .22, y - .16, z - .84, .72, .34, .2), .1);            // wing
+  d = smin(d, egg(x + .24, y - .2 + (x + .24) * .22, z - .86, .74, .33, .25), .07);            // wing
   d = smin(d, Math.hypot(x - .34, y - 1.3, z) - .77, .26);                  // head
   return Math.max(d, -y - .5 + .04 * x * x);                                // flat base, so it can stand
 }
@@ -92,23 +92,12 @@ function mesh(f, lo, hi, s) {
 }
 function duckMaker() {
   const body = mesh(bodyAt, [-1.75, -.7, -1.2], [1.65, 2.2, 1.2], .045), bill = mesh(billAt, [.45, .85, -.5], [1.8, 1.5, .5], .03);
-  const eye = new T.SphereGeometry(.135, 24, 16), dot = new T.SphereGeometry(.042, 10, 8);
+  const eye = new T.SphereGeometry(.135, 24, 16);
   const yellow = rubber(0xFFB21E), orange = rubber(0xF2762E), ink = rubber(0x1E1E24, { roughness: .2 });
-  // The logo's wing line, laid onto each side of the body.
-  const lines = [1, -1].map((side) => {
-    const p = [];
-    for (let i = 0; i <= 14; i++) {
-      const t = i / 14, x = mix(mix(-.74, -.2, t), mix(-.2, .46, t), t), y = mix(mix(.08, .56, t), mix(.56, .3, t), t); let z = 1.3;
-      for (let r = 0; r < 40; r++) z -= bodyAt(x, y, z) * .7;
-      p.push(V(x, y, z * side));
-    }
-    return { ends: [p[0], p[14]], geo: new T.TubeGeometry(new T.CatmullRomCurve3(p), 40, .042, 10) };
-  });
   return () => {
     const g = new T.Group(), add = (geo, m) => { const o = new T.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
     add(body, yellow); add(bill, orange);
     for (const s of [1, -1]) { const e = add(eye, ink), n = V(.46, .22, .56 * s).normalize(); e.position.set(.34, 1.3, 0).addScaledVector(n, .72); e.quaternion.setFromUnitVectors(V(0, 0, 1), n); e.scale.set(1, 1.12, .62); }
-    for (const l of lines) { add(l.geo, ink); l.ends.forEach((c) => add(dot, ink).position.copy(c)); }
     return g;
   };
 }
