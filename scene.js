@@ -130,8 +130,8 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.setClearColor(0xFFF8E6, 0);
   const scene = new T.Scene(), world = new T.Group(), cam = new T.PerspectiveCamera(32, 1, .05, 900); scene.add(world);
   const ptr = { x: 0, y: 0, sx: 0, sy: 0 }, aniso = R.capabilities.getMaxAnisotropy();
-  let time = 4, quality = 1, drop = null, ready = false, waiting = 2, raf = 0, heaps;
-  const loaded = () => { if (!--waiting) { [4, 3, 2].forEach((q) => { place(q); render(); }); place(p); ready = true; canvas.classList.add("on"); // draws the deep once now, so the first dive doesn't stutter
+  let time = 4, quality = 1, drop = null, ready = false, waiting = 3, raf = 0, heaps;
+  const loaded = () => { if (!--waiting) { [5, 4, 3].forEach((q) => { place(q); render(); }); place(p); ready = true; canvas.classList.add("on"); // draws the deep once now, so the first dive doesn't stutter
       last = performance.now(); kick(); } };
 
   // ---- Light: a bright bathroom with one big window
@@ -147,15 +147,15 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
   }
   const SUN = V(-7, 12, 9), sun = new T.DirectionalLight(0xfff3df, 1.3); sun.position.copy(SUN); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
-  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 8, bottom: -8, near: 1, far: 40 }); scene.add(sun, sun.target);
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 8, bottom: -8, near: 1, far: 40 }); scene.add(sun, sun.target);
 
-  // ---- Everything that floats. draft: how deep it sits. yaw: which way it faces. reach: its size on the water.
+  // ---- Everything that floats. draft: how deep it sits. yaw: which way it faces. reach: its size on the water. shy: how far it drifts aside at a stop with `apart`.
   const floats = [], ducks = {}, newDuck = duckMaker();
-  function float(o, x, z, yaw, draft, reach, bob) { const f = { o, x, z, yaw, draft, reach, bob, push: 0, v: 0 }; o.position.set(x, 0, z); world.add(o); floats.push(f); return f; }
+  function float(o, x, z, yaw, draft, reach, bob, shy = 0) { const f = { o, x, z, yaw, draft, reach, bob, shy, push: 0, v: 0 }; o.position.set(x, 0, z); world.add(o); floats.push(f); return f; }
   function rider(name, g, s) { const d = newDuck(), hold = new T.Group(); d.scale.setScalar(s); hold.add(d); g.add(hold); ducks[name] = { hold, size: s, sq: 0, sv: 0 }; return { d, hold }; }
 
   const hero = new T.Group(); rider("hero", hero, 1.24);
-  const fHero = float(hero, 0, 1.5, -.62, .02, 1.1, 1);
+  const fHero = float(hero, -2.3, 1.5, -.62, .02, 1.1, 1, -8);
 
   const sat = raft({ color: 0x9BE000, deck: 0xFFFFFF, edge: 0xB9C8F2, image: "apps/satellite.png", side: 1 }, aniso, loaded);
   { // the Satellite duck: an orbit ring and a solar panel
@@ -165,14 +165,30 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const c = new T.Mesh(new T.RoundedBoxGeometry(.3, .04, .3, 2, .02), rubber(0x0231CC, { roughness: .2 })); c.position.set(i * .33 - .33, .03, j * .33 - .165); c.castShadow = true; panel.add(c); }
     panel.scale.setScalar(1.25); panel.position.set(-1.05, 1.5, .1); panel.rotation.set(.95, 0, .42); d.add(panel);
   }
-  const fSat = float(sat, -4.85, -1.6, .3, .02, 1.7, .7);
+  const fSat = float(sat, -7, -1.6, .3, .02, 1.7, .7, -8);
+
+  const fet = raft({ color: 0x2C8069, deck: 0xF4EFE2, edge: 0x17382F, image: "apps/fettle.png", side: 1 }, aniso, loaded);
+  { // the Fettle duck: a repairer's magnifier over one eye, and a screwdriver under its wing
+    const { d, hold } = rider("fettle", fet, .5); hold.position.set(2.02, .4, .52); hold.rotation.y = -.85;
+    const add = (geo, m, g) => { const o = new T.Mesh(geo, m); o.castShadow = true; g.add(o); return o; }, dark = rubber(0x17382F), copper = rubber(0xE8672F), steel = rubber(0xC9D2D6, { roughness: .25 });
+    const n = V(.46, .22, .56).normalize(), lens = new T.Group(); lens.position.set(.34, 1.3, 0).addScaledVector(n, .86); lens.quaternion.setFromUnitVectors(V(0, 0, 1), n); d.add(lens);
+    add(new T.TorusGeometry(.33, .065, 14, 48), copper, lens);
+    const glass = add(new T.CircleGeometry(.32, 40), look(new T.MeshPhysicalMaterial({ color: 0xDDF3FF, transparent: true, opacity: .28, roughness: .05, clearcoat: 1 })), lens); glass.castShadow = false;
+    d.children[2].scale.multiplyScalar(1.45); // the eye looks bigger behind it
+    const strap = add(new T.TorusGeometry(.755, .05, 12, 80), dark, d); strap.position.set(.34, 1.47, 0); strap.quaternion.setFromUnitVectors(V(0, 0, 1), V(-.14, 1, 0).normalize());
+    const tool = new T.Group(); tool.position.set(-.98, 1.02, .42); tool.rotation.z = .34; d.add(tool);
+    add(new T.RoundedBoxGeometry(.36, .95, .36, 4, .14), copper, tool).position.y = -.1;
+    add(new T.RoundedBoxGeometry(.13, 1.2, .13, 3, .06), steel, tool).position.y = .85;
+    add(new T.RoundedBoxGeometry(.27, .3, .07, 2, .03), steel, tool).position.y = 1.5;
+  }
+  const fFet = float(fet, 2.45, -1.6, 0, .02, 1.7, .7);
 
   const load = raft({ color: 0xF4581C, deck: 0x2A2B31, edge: 0x2A2B31, image: "apps/loadout.png", side: -1 }, aniso, loaded);
   { // the Loadout duck: carries the logo's stack
     const { d, hold } = rider("loadout", load, .5); hold.position.set(-2.02, .4, .52); hold.rotation.y = -.5;
     [[1, 0xB8441A, 0], [.84, 0xE0561F, .16], [.62, 0xFF6A2B, -.12]].forEach(([w, c, a], i) => { const b = new T.Mesh(new T.RoundedBoxGeometry(w, .3, w * .86, 4, .07), rubber(c)); b.position.set(-.78, .82 + i * .31, 0); b.rotation.y = a; b.castShadow = b.receiveShadow = true; d.add(b); });
   }
-  const fLoad = float(load, 4.85, -1.6, -.3, .02, 1.7, .7);
+  const fLoad = float(load, 8.3, -1.6, -.3, .02, 1.7, .7, 3);
 
   // ---- Soap foam: heaps on the horizon and a few scraps adrift
   {
@@ -180,7 +196,7 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
       for (let i = 0; i < n; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()), s = r * mix(.45, 1, rnd()) * mix(1, .7, q); at.push([x + Math.cos(a) * q * w, Math.max(0, h * (1 - q * q) * mix(.35, 1, rnd())) - s * .15, z + Math.sin(a) * q * w * .5, s]); }
     };
     heap(-19, -24, 9, 4.6, 210, 1.15); heap(-8, -30, 7, 2.3, 110, 1); heap(6, -31, 8, 3, 130, 1.05); heap(20, -25, 10, 5.4, 240, 1.2); heap(-33, -20, 9, 6, 150, 1.4); heap(35, -20, 9, 4.6, 150, 1.4); const far = at.length;
-    [[-1.9, -3.6], [2.2, -4.4], [-7.8, 1.1], [7.7, .8], [2.6, 2.7], [-9.5, -5], [9.8, -5.5]].forEach(([x, z], i) => heap(x, z, .5 + (i % 3) * .16, .2, 34, .15));
+    [[-3.6, -4.4], [5.4, -5], [-10, 1.1], [10.6, .8], [1.6, 2.7], [-11.5, -5], [12, -5.5]].forEach(([x, z], i) => heap(x, z, .5 + (i % 3) * .16, .2, 34, .15));
     const suds = look(new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: .35, clearcoat: .35, clearcoatRoughness: .08, envMapIntensity: .62 })), M = new T.Matrix4();
     const put = (list, geo) => { const m = new T.InstancedMesh(geo, suds, list.length); list.forEach(([x, y, z, s], i) => m.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z))); m.frustumCulled = false; world.add(m); return m; };
     heaps = put(at.slice(0, far), new T.SphereGeometry(1, 16, 10)); put(at.slice(far), new T.SphereGeometry(1, 18, 12));
@@ -272,17 +288,20 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
 
   // ---- Camera stops, one per section.
   // at: what it looks at. from: from which direction. w, h: how much has to fit. x, y: where on the screen that lands (0 is the middle).
+  // apart: the others drift aside, for a raft with neighbors on both sides.
   const wide = [
-    { at: [0, .95, 0], from: [0, .1, 1], w: 15, h: 6.8, x: 0, y: .19 },
-    { at: [-4.75, 1.2, -1.4], from: [.16, .1, 1], w: 10.1, h: 5.2, x: .2, y: .12 },
-    { at: [4.75, 1.2, -1.4], from: [-.16, .1, 1], w: 10.1, h: 5.2, x: -.2, y: .12 },
-    { at: [0, -1.1, 0], from: [.12, -.34, 1], w: 13.5, h: 7, x: .12, y: -.22 },
+    { at: [.65, .95, 0], from: [0, .1, 1], w: 20.5, h: 7.2, x: 0, y: .19 },
+    { at: [-6.9, 1.2, -1.4], from: [.16, .1, 1], w: 10.1, h: 5.2, x: .2, y: .12 },
+    { at: [2.55, 1.2, -1.4], from: [.04, .1, 1], w: 10.1, h: 5.2, x: .2, y: .12, apart: 1 },
+    { at: [8.2, 1.2, -1.4], from: [-.16, .1, 1], w: 10.1, h: 5.2, x: -.2, y: .12 },
+    { at: [-2.3, -1.1, 0], from: [.12, -.34, 1], w: 13.5, h: 7, x: .12, y: -.22 },
     { at: [0, FLOOR + 1.75, 0], from: [.1, .1, 1], w: 17.6, h: 7.4, x: -.245, y: .04 }
   ], tall = [
-    { at: [0, .9, 0], from: [0, .16, 1], w: 7.4, h: 6, x: 0, y: .2 },
-    { at: [-4.8, 1.2, -1.4], from: [.1, .16, 1], w: 5.9, h: 5, x: 0, y: .2 },
-    { at: [4.8, 1.2, -1.4], from: [-.1, .16, 1], w: 5.9, h: 5, x: 0, y: .2 },
-    { at: [0, -1, 0], from: [.12, -.34, 1], w: 7.6, h: 6, x: 0, y: -.26 },
+    { at: [-2.3, .9, 0], from: [0, .16, 1], w: 7.4, h: 6, x: 0, y: .2 },
+    { at: [-6.95, 1.2, -1.4], from: [.1, .16, 1], w: 5.9, h: 5, x: 0, y: .2 },
+    { at: [2.5, 1.2, -1.4], from: [.04, .16, 1], w: 5.9, h: 5, x: 0, y: .2, apart: 1 },
+    { at: [8.25, 1.2, -1.4], from: [-.1, .16, 1], w: 5.9, h: 5, x: 0, y: .2 },
+    { at: [-2.3, -1, 0], from: [.12, -.34, 1], w: 7.6, h: 6, x: 0, y: -.26 },
     { at: [0, FLOOR + 1.75, 0], from: [.06, .1, 1], w: 7.6, h: 6, x: 0, y: -.26 }
   ];
   let told = -1, VW = 1, VH = 1, stops = [], marks = [], p = 0;
@@ -291,7 +310,7 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
     VW = canvas.clientWidth; VH = canvas.clientHeight; const r = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (VW * VH))) * quality;
     R.setPixelRatio(r); R.setSize(VW, VH, false); mirror.setSize(Math.ceil(VW * r / 2), Math.ceil(VH * r / 2)); surface.material.uniforms.uRes.value.set(VW * r, VH * r);
     cam.aspect = VW / VH; const t = Math.tan(cam.fov * Math.PI / 360);
-    stops = (VW < 820 || cam.aspect < .95 ? tall : wide).map((s, i) => { const at = V(...s.at), d = Math.max(s.h / 2 / t * (i ? 1 : Math.max(1, 620 / VH)), s.w / 2 / t / cam.aspect); return { at, pos: at.clone().addScaledVector(V(...s.from).normalize(), d), x: s.x, y: s.y }; });
+    stops = (VW < 820 || cam.aspect < .95 ? tall : wide).map((s, i) => { const at = V(...s.at), d = Math.max(s.h / 2 / t * (i ? 1 : Math.max(1, 620 / VH)), s.w / 2 / t / cam.aspect); return { at, pos: at.clone().addScaledVector(V(...s.from).normalize(), d), x: s.x, y: s.y, apart: s.apart || 0 }; });
     measure();
   }
   function measure() { marks = sections.map((s) => { const a = s.getBoundingClientRect().top + scrollY; return [a, Math.max(a, a + s.offsetHeight - VH)]; }); }
@@ -300,8 +319,8 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
     for (let i = 0; i < marks.length; i++) if (y <= marks[i][1]) return !i || y >= marks[i][0] ? i : i - 1 + (y - marks[i - 1][1]) / (marks[i][0] - marks[i - 1][1]);
     return marks.length - 1;
   }
-  const now = { pos: V(0, 2, 20), at: V(0, 0, 0), x: 0, y: 0 }; // where the camera is
-  function between(a, b, t) { now.pos.lerpVectors(a.pos, b.pos, t); now.at.lerpVectors(a.at, b.at, t); now.x = mix(a.x, b.x, t); now.y = mix(a.y, b.y, t); }
+  const now = { pos: V(0, 2, 20), at: V(0, 0, 0), x: 0, y: 0, apart: 0 }; // where the camera is
+  function between(a, b, t) { now.pos.lerpVectors(a.pos, b.pos, t); now.at.lerpVectors(a.at, b.at, t); now.x = mix(a.x, b.x, t); now.y = mix(a.y, b.y, t); now.apart = mix(a.apart, b.apart, t); }
   function place(q) {
     const i = clamp(Math.floor(q), 0, stops.length - 2); between(stops[i], stops[i + 1], ease(q - i));
     now.y -= Math.max(0, scrollY - marks[marks.length - 1][0]) / VH; aim();
@@ -319,7 +338,7 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
   const heading = () => trip ? trip.to : Math.round(where());
   function go(i) {
     i = clamp(i, 0, stops.length - 1); if (!ready || (trip && trip.to === i)) return;
-    const from = { pos: now.pos.clone(), at: now.at.clone(), x: now.x, y: now.y }, far = from.pos.distanceTo(stops[i].pos);
+    const from = { pos: now.pos.clone(), at: now.at.clone(), x: now.x, y: now.y, apart: now.apart }, far = from.pos.distanceTo(stops[i].pos);
     trip = { from, to: i, t: 0, time: clamp(900 + far * 45, 1100, 1900), start0: trip ? trip.start0 && !trip.moved : p < .3, back: from.pos.y > 0 && stops[i].pos.y > 0 && far > 3 ? 1.6 : 0, shown: trip ? trip.o : 1, o: 1, moved: false }; kick();
   }
   function fly(dt) {
@@ -350,7 +369,7 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
   const tip = new T.Quaternion(), UP = V(0, 1, 0), NR = V(0, 1, 0);
   function pose() {
     for (const f of floats) {
-      const r = f.reach, l = height(f.x - r, f.z), q = height(f.x + r, f.z), a = height(f.x, f.z - r * .6), b = height(f.x, f.z + r * .6);
+      const r = f.reach, x = f.o.position.x = f.x + f.shy * now.apart, l = height(x - r, f.z), q = height(x + r, f.z), a = height(x, f.z - r * .6), b = height(x, f.z + r * .6);
       f.o.position.y = (l + q + a + b) / 4 + f.push - f.draft + (drop && f === fHero ? drop.y : 0);
       NR.set((l - q) / (2 * r) * f.bob, 1, (a - b) / (1.2 * r) * f.bob).normalize(); tip.setFromUnitVectors(UP, NR);
       f.o.quaternion.setFromAxisAngle(UP, f.yaw + (f === fHero ? ptr.sx * .75 : 0)).premultiply(tip);
@@ -379,7 +398,7 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
     end.forEach((w) => { const o = trip ? trip.o : 1; w.style.opacity = o.toFixed(3); w.classList.toggle("away", o < .3); });
     const home = trip ? (heading() === 0 ? ease((trip.t - .62) / .38) : trip.start0 ? 1 - ease(trip.t / .28) : 0) : 1 - ease(p / .3);
     for (const n in signs) { // each app's name, over its window
-      const e = signs[n], f = { satellite: fSat, loadout: fLoad }[n], side = n === "satellite" ? -.42 : .42, px = [[-1.95, 2.75], [1.95, 2.75], [0, .5]].map(([x, y]) => { E.set(side + x, y, -.5); f.o.localToWorld(E); E.project(cam); return [(E.x + 1) / 2 * VW, (1 - E.y) / 2 * VH]; });
+      const e = signs[n], f = { satellite: fSat, fettle: fFet, loadout: fLoad }[n], side = n === "loadout" ? .42 : -.42, px = [[-1.95, 2.75], [1.95, 2.75], [0, .5]].map(([x, y]) => { E.set(side + x, y, -.5); f.o.localToWorld(E); E.project(cam); return [(E.x + 1) / 2 * VW, (1 - E.y) / 2 * VH]; });
       const l = px[0][0], w = px[1][0] - l, y = Math.min(px[0][1], px[1][1]), on = home > .02 && l > -w * .3 && l + w * .7 < VW;
       e.style.display = on ? "" : "none"; if (on) { e.style.opacity = home.toFixed(3); e.style.width = w.toFixed(1) + "px"; e.style.height = (px[2][1] - y).toFixed(1) + "px"; e.style.transform = `translate(${l.toFixed(1)}px,${y.toFixed(1)}px)`; }
     }
@@ -434,7 +453,7 @@ export function start({ canvas, sections, words, end, buttons, signs, braces, on
   }, { passive: true });
 
   function poke(n) {
-    const d = ducks[n], f = { hero: fHero, satellite: fSat, loadout: fLoad }[n]; d.sv += .085; if (!f) return;
+    const d = ducks[n], f = { hero: fHero, satellite: fSat, fettle: fFet, loadout: fLoad }[n]; d.sv += .085; if (!f) return;
     d.hold.getWorldPosition(C); f.v -= n === "hero" ? .05 : .022; splash(C.x, C.z, n === "hero" ? -.09 : -.05, n === "hero" ? .9 : .7);
   }
   for (const n in buttons) buttons[n].addEventListener("click", () => { onPoke(n); poke(n); });
