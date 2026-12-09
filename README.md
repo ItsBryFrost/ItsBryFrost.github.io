@@ -19,6 +19,6 @@ python -m http.server 8923
 
 **Getting around:** the names at the top, the rafts, the wheel and the arrow keys each slide the camera to a stop. On phones the names sit at the bottom, and swiping scrolls. The water always moves. Without 3D support, the page shows the same words with plain pictures.
 
-**Every studio website links to** this site (through the signature), the [Discord](https://discord.gg/ySFtmwKxXp) and [GitHub](https://github.com/ItsBryFrost). `signature.svg` goes in the footer of app websites and links here.
+**Every studio website links to** this site (through the signature), the [Discord](https://discord.gg/ySFtmwKxXp) and [GitHub](https://github.com/ogabrielkrl). `signature.svg` goes in the footer of app websites and links here.
 
 Fredoka is used under the SIL Open Font License (`fonts/LICENSE.txt`), three.js under the MIT License (`three-LICENSE.txt`).
